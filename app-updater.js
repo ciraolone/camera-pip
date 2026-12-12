@@ -1,16 +1,14 @@
 /**
- * Aggiornamento dell'app dal menu, lato processo main (feature 004). checkForUpdates legge dal server di casa il latest.json pubblicato da publish.js, lo confronta con la versione installata e, se Andrea conferma, scarica il nuovo pacchetto del codice (resources/app.asar), ne verifica l'impronta SHA-256, lo deposita accanto a quello in uso come app.asar.next e affida a uno script PowerShell lo scambio: lo script aspetta che l'app si chiuda, mette il pacchetto nuovo al posto del vecchio e la riapre. Si aggiorna solo il codice, mai il motore Electron: se la versione nuova richiede un Electron diverso, l'avviso rimanda allo zip completo. reportFailedSwap, chiamata all'avvio, si accorge se lo scambio della volta prima non è riuscito (il .next è ancora lì) e lo dice. Ogni passo lascia una riga "aggiornamento" nel diario, ogni fallimento anche un avviso a schermo.
+ * Aggiornamento dell'app, lato processo main (feature 004). checkForUpdates parte dalla voce di menu, checkForUpdatesAtStartup a ogni avvio: entrambe leggono dal server di casa il latest.json pubblicato da publish.js e lo confrontano con la versione installata. Se c'è una versione più nuova, offerUpdate chiede ad Andrea se installarla e, se conferma, scarica il nuovo pacchetto del codice (resources/app.asar), ne verifica l'impronta SHA-256 e lo passa ad app-update-swap.js, che lo mette al posto di quello in uso ad app chiusa e la riapre. Si aggiorna solo il codice, mai il motore Electron: se la versione nuova richiede un Electron diverso, l'avviso rimanda allo zip completo. Dal menu ogni esito diventa un avviso a schermo; all'avvio l'app parla solo se c'è una versione nuova da proporre. Ogni passo lascia una riga "aggiornamento" nel diario.
  */
 
-const { spawn } = require('child_process');
 const crypto = require('crypto');
-const os = require('os');
-const path = require('path');
 
 const { app, dialog, net } = require('electron');
 // original-fs e non fs: il fs di Electron tratta i file .asar come archivi da aprire, non come file da leggere o spostare
 const fs = require('original-fs');
 
+const { launchSwapScript, pendingPackagePath } = require('./app-update-swap');
 const { logLine } = require('./log-journal');
 
 const RELEASES_URL = 'https://home-server.tail6fec67.ts.net/ota/camera-pip/';
@@ -40,26 +38,60 @@ async function checkForUpdates(window) {
       });
       return;
     }
-    if (latest.electronVersion !== process.versions.electron) {
-      await offerFullPackage(window, latest);
-      return;
-    }
-    if (!(await confirmUpdate(window, latest))) {
-      logLine(
-        'aggiornamento',
-        `aggiornamento a ${latest.version} rifiutato da Andrea`,
-      );
-      return;
-    }
-    await installUpdate(latest);
+    await offerUpdate(window, latest);
   } catch (error) {
-    logLine('aggiornamento', `fallito: ${error.message}`);
-    await dialog.showMessageBox(window, {
-      type: 'error',
-      message: 'Update failed',
-      detail: error.message,
-    });
+    await reportUpdateFailure(window, error);
   }
+}
+
+// Silenziosa se è già l'ultima o se il server non si raggiunge: il laptop fuori casa non deve ricevere un avviso a ogni avvio. Se Andrea rifiuta, la proposta torna al prossimo avvio.
+async function checkForUpdatesAtStartup(window) {
+  if (!app.isPackaged) {
+    return;
+  }
+  let latest;
+  try {
+    latest = await fetchLatest();
+  } catch (error) {
+    logLine('aggiornamento', `controllo all'avvio saltato: ${error.message}`);
+    return;
+  }
+  if (!isNewerVersion(latest.version, app.getVersion())) {
+    return;
+  }
+  logLine(
+    'aggiornamento',
+    `all'avvio: sul server c'è la ${latest.version}, installata ${app.getVersion()}`,
+  );
+  try {
+    await offerUpdate(window, latest);
+  } catch (error) {
+    await reportUpdateFailure(window, error);
+  }
+}
+
+async function offerUpdate(window, latest) {
+  if (latest.electronVersion !== process.versions.electron) {
+    await offerFullPackage(window, latest);
+    return;
+  }
+  if (!(await confirmUpdate(window, latest))) {
+    logLine(
+      'aggiornamento',
+      `aggiornamento a ${latest.version} rifiutato da Andrea`,
+    );
+    return;
+  }
+  await installUpdate(latest);
+}
+
+async function reportUpdateFailure(window, error) {
+  logLine('aggiornamento', `fallito: ${error.message}`);
+  await dialog.showMessageBox(window, {
+    type: 'error',
+    message: 'Update failed',
+    detail: error.message,
+  });
 }
 
 async function fetchLatest() {
@@ -141,59 +173,4 @@ async function installUpdate(latest) {
   app.quit();
 }
 
-function pendingPackagePath() {
-  return path.join(process.resourcesPath, 'app.asar.next');
-}
-
-// Lo scambio non si può fare da qui: su Windows il pacchetto in uso resta bloccato finché il processo vive. Lo script riprova lo spostamento per qualche secondo (Windows può tardare a rilasciare il file anche dopo l'uscita) e riapre comunque l'app: se lo scambio è fallito, all'avvio reportFailedSwap trova il .next ancora lì e lo dice.
-function launchSwapScript(nextPath) {
-  const quote = (text) => `'${text.replace(/'/g, "''")}'`;
-  const script = [
-    '$deadline = (Get-Date).AddSeconds(30)',
-    `while ((Get-Process -Id ${process.pid} -ErrorAction SilentlyContinue) -and ((Get-Date) -lt $deadline)) { Start-Sleep -Milliseconds 200 }`,
-    'for ($attempt = 0; $attempt -lt 20; $attempt++) {',
-    `  try { Move-Item -LiteralPath ${quote(nextPath)} -Destination ${quote(path.join(process.resourcesPath, 'app.asar'))} -Force -ErrorAction Stop; break } catch { Start-Sleep -Milliseconds 500 }`,
-    '}',
-    `Start-Process -FilePath ${quote(process.execPath)}`,
-  ].join('\r\n');
-  const scriptPath = path.join(os.tmpdir(), 'camera-pip-update.ps1');
-  fs.writeFileSync(scriptPath, script);
-  // Lo script parte attraverso `cmd /c start` e non con uno spawn diretto: lanciato direttamente da Electron, PowerShell viene chiuso insieme all'app e lo scambio non avviene mai (riprodotto sul PC fisso il 2026-10-21, ed è il guasto visto sul laptop con la 1.16.0). Passando da start il processo nasce staccato e sopravvive all'uscita.
-  spawn(
-    'cmd.exe',
-    [
-      '/c',
-      'start',
-      '""',
-      '/b',
-      'powershell.exe',
-      '-NoProfile',
-      '-ExecutionPolicy',
-      'Bypass',
-      '-WindowStyle',
-      'Hidden',
-      '-File',
-      scriptPath,
-    ],
-    { detached: true, stdio: 'ignore', windowsHide: true },
-  ).unref();
-}
-
-function reportFailedSwap() {
-  const nextPath = pendingPackagePath();
-  if (!app.isPackaged || !fs.existsSync(nextPath)) {
-    return;
-  }
-  logLine(
-    'anomalia',
-    `aggiornamento non installato: il pacchetto nuovo è rimasto in ${nextPath}, gira ancora la ${app.getVersion()}`,
-  );
-  fs.rmSync(nextPath, { force: true });
-  dialog.showMessageBox({
-    type: 'warning',
-    message: 'The last update could not be installed.',
-    detail: `Camera PiP is still on version ${app.getVersion()}. Try "Check for Updates" again.`,
-  });
-}
-
-module.exports = { checkForUpdates, reportFailedSwap };
+module.exports = { checkForUpdates, checkForUpdatesAtStartup };

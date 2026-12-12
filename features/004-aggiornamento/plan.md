@@ -7,6 +7,7 @@ Si aggiorna solo il pacchetto del codice dell'app (`resources/app.asar`, ~14 MB)
 ## File coinvolti
 
 - `app-updater.js` (nuovo, main) — lettura di `latest.json`, confronto delle versioni, scaricamento e verifica, preparazione e lancio dello script di scambio, avvisi a Andrea.
+- `app-update-swap.js` (main) — script di scambio del pacchetto ad app chiusa e controllo all'avvio che lo scambio precedente sia riuscito.
 - `main.js` — voci di menu "Check for Updates" e versione.
 - `publish.js` (nuovo, si lancia sul server con `npm run publish`) — build Windows, copia di zip e pacchetto in `~/releases/camera-pip/`, scrittura di `latest.json`.
 

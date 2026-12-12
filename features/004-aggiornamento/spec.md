@@ -11,6 +11,10 @@ L'app si aggiorna da sola con una voce del menu del tasto destro, invece di dove
 - Q: E la prima volta? → A: Serve un'ultima installazione a mano, quella della versione che contiene l'aggiornatore. Da lì in poi basta il menu.
 - Q: Si vede che versione è installata? → A: Sì, in fondo al menu c'è il numero di versione (richiesta di Andrea del 2026-10-21).
 
+### Sessione 2026-12-12
+
+- Q: Il controllo parte anche da solo? → A: Sì, a ogni avvio, perché il laptop è rimasto quasi un mese sulla 1.18.0 con la 1.18.1 già pubblicata (richiesta di Andrea del 2026-12-12). L'installazione resta sempre una sua conferma.
+
 ## Scenari
 
 ### La versione installata si legge dal menu
@@ -32,9 +36,18 @@ Dalla voce "Check for Updates" l'app scopre se sul server c'è una versione più
 - Se lo scaricamento è incompleto o rovinato, l'app non tocca niente e lo dice.
 - Ogni tentativo, riuscito o fallito, lascia la sua riga nel diario.
 
+### Proposta di aggiornamento all'avvio
+
+A ogni avvio l'app controlla da sola se sul server c'è una versione più nuova. Test: TBD.
+
+- Se c'è, compare lo stesso avviso del menu, con il numero della versione nuova e la domanda se aggiornare adesso; confermato, l'aggiornamento procede come dal menu.
+- Se Andrea non conferma, l'app prosegue normalmente e lo richiede al prossimo avvio.
+- Se è già l'ultima versione, o il server non si raggiunge (laptop fuori dalla rete di casa), non compare niente: resta solo una riga nel diario quando il server non risponde.
+
 ## Non-goals
 
-- Nessun controllo automatico in sottofondo né avviso spontaneo di versione nuova.
+- Nessun controllo periodico mentre l'app è aperta: si controlla solo all'avvio.
+- Nessuna installazione senza la conferma di Andrea.
 - Nessun aggiornamento fuori dalla rete di casa.
 - Nessun ritorno automatico alla versione precedente: se una versione nuova ha un problema, se ne pubblica una corretta.
 

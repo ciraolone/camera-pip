@@ -1,6 +1,6 @@
 {
   "name": "camera-pip",
-  "version": "1.18.1",
+  "version": "1.19.0",
   "description": "Simple webcam PiP application for Windows",
   "main": "main.js",
   "scripts": {

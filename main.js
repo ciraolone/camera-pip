@@ -12,7 +12,8 @@
  * succede alla finestra, agli schermi e al battito del renderer tramite
  * log-diagnostics.js, ci annota ogni accensione e spegnimento del face
  * tracking con chi l'ha deciso, e lo fa spedire al server (log-shipper.js).
- * Dal menu si legge la versione e si avvia l'aggiornamento (app-updater.js).
+ * Dal menu si legge la versione e si avvia l'aggiornamento (app-updater.js),
+ * che a ogni avvio controlla anche da solo se c'è una versione nuova.
  */
 
 const fs = require('fs');
@@ -31,7 +32,8 @@ const {
 } = require('electron');
 const windowStateKeeper = require('electron-window-state');
 
-const { checkForUpdates, reportFailedSwap } = require('./app-updater');
+const { reportFailedSwap } = require('./app-update-swap');
+const { checkForUpdates, checkForUpdatesAtStartup } = require('./app-updater');
 const {
   startDiagnostics,
   watchWindow,
@@ -886,6 +888,7 @@ async function initialize() {
     createTray();
     restartCameraOnWake();
     reportFailedSwap();
+    checkForUpdatesAtStartup(mainWindow);
     setPeriodicRefresh(() => mainWindow, getSettings().windowRefreshSeconds);
     startCodeStallWatch(() => mainWindow);
   } catch (error) {
