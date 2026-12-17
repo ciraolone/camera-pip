@@ -275,9 +275,9 @@ class CameraPiP {
       this.updateWebcamInfo();
     });
 
-    // Page visibility change event - check position when page becomes visible
-    document.addEventListener('visibilitychange', () => {
-      if (!document.hidden && this.currentFlip === 'auto') {
+    // Quando la finestra torna sullo schermo si ricontrolla subito la posizione
+    onPageShown(() => {
+      if (this.currentFlip === 'auto') {
         // Clear any pending timer and check position immediately
         if (this.autoFlipTimer) {
           clearTimeout(this.autoFlipTimer);

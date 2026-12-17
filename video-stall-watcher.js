@@ -46,7 +46,9 @@ class VideoStallWatcher {
   }
 
   start() {
-    if (this.timer) {return;}
+    if (this.timer) {
+      return;
+    }
     this.lastActivityAt = performance.now();
     this.lastDecodedFrames = this.readDecodedFrames();
     this.lastPresentedFrames = this.deliveredFrames;
@@ -86,7 +88,9 @@ class VideoStallWatcher {
       this.reportBlindRound(now);
       return;
     }
-    if (now - this.lastActivityAt < CAMERA_STALL_TIMEOUT_MS) {return;}
+    if (now - this.lastActivityAt < CAMERA_STALL_TIMEOUT_MS) {
+      return;
+    }
     this.lastActivityAt = now;
     this.restartStalledCamera(now);
   }
@@ -101,7 +105,9 @@ class VideoStallWatcher {
   reportBlindRound(now) {
     this.lastActivityAt = now;
     this.blindChecks += 1;
-    if (this.blindChecks < PRESENTATION_STALL_CHECKS) {return;}
+    if (this.blindChecks < PRESENTATION_STALL_CHECKS) {
+      return;
+    }
     this.blindChecks = 0;
     console.error(
       'Immagine ferma: la finestra non mostra più fotogrammi mentre la camera consegna, chiedo la scossa',
@@ -111,7 +117,7 @@ class VideoStallWatcher {
 
   isVideoIdle() {
     return (
-      document.hidden ||
+      !isPageOnScreen() ||
       this.videoElement.readyState < 2 ||
       !this.videoElement.videoWidth
     );
@@ -124,8 +130,9 @@ class VideoStallWatcher {
     if (
       this.lastCameraRestartAt !== null &&
       now - this.lastCameraRestartAt < CAMERA_RESTART_COOLDOWN_MS
-    )
-      {return;}
+    ) {
+      return;
+    }
     this.lastCameraRestartAt = now;
     console.error(
       'Immagine ferma: la camera non consegna più fotogrammi, riavvio lo stream',
@@ -137,7 +144,9 @@ class VideoStallWatcher {
   // viene disegnata, quando requestVideoFrameCallback tace: è ciò che separa
   // una camera morta da un'immagine che nessuno ridisegna.
   readDecodedFrames() {
-    if (!this.videoElement.getVideoPlaybackQuality) {return 0;}
+    if (!this.videoElement.getVideoPlaybackQuality) {
+      return 0;
+    }
     return this.videoElement.getVideoPlaybackQuality().totalVideoFrames;
   }
 }

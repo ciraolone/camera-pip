@@ -80,7 +80,7 @@ class Heartbeat {
       currentTimeDelta: this.videoElement.currentTime - this.currentTimeAtStart,
       trackState: videoTrack ? videoTrack.readyState : 'assente',
       isTrackMuted: videoTrack ? videoTrack.muted : false,
-      isHidden: document.hidden,
+      isHidden: !isPageOnScreen(),
       heapMegabytes: this.readHeapMegabytes(),
       ...this.describeTracking(),
     });

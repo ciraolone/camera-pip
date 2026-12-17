@@ -120,7 +120,7 @@ class FaceTracker {
 
   detectTick() {
     const video = this.videoElement;
-    if (document.hidden || video.readyState < 2 || !video.videoWidth) {
+    if (!isPageOnScreen() || video.readyState < 2 || !video.videoWidth) {
       return;
     }
     if (video.currentTime === this.lastVideoTime) {

@@ -19,6 +19,7 @@
  */
 
 const { logLine } = require('./log-journal');
+const { isWindowOnScreen } = require('./window-on-screen');
 
 const REPAINT_COOLDOWN_MS = 400; // la sentinella richiama ogni mezzo secondo: deve passare
 const REPAINT_SLOW_COOLDOWN_MS = 5000; // cadenza di ripiego quando il blocco non risponde a niente
@@ -39,7 +40,9 @@ let lastWatchAt = 0;
 let isCodeStallReported = false;
 
 function requestRepaint(window) {
-  if (!canShake(window)) {return;}
+  if (!isWindowOnScreen(window)) {
+    return;
+  }
   const now = Date.now();
   // Un blocco che non risponde a nessuna scossa non deve far scuotere la
   // finestra due volte al secondo per sempre: dopo una decina di tentativi si
@@ -48,8 +51,12 @@ function requestRepaint(window) {
     attemptsInSeries >= ATTEMPTS_BEFORE_SLOWING
       ? REPAINT_SLOW_COOLDOWN_MS
       : REPAINT_COOLDOWN_MS;
-  if (now - lastRepaintAt < cooldown) {return;}
-  if (now - lastRepaintAt > REPAINT_SERIES_RESET_MS) {attemptsInSeries = 0;}
+  if (now - lastRepaintAt < cooldown) {
+    return;
+  }
+  if (now - lastRepaintAt > REPAINT_SERIES_RESET_MS) {
+    attemptsInSeries = 0;
+  }
   lastRepaintAt = now;
   attemptsInSeries += 1;
   if (attemptsInSeries === 1) {
@@ -79,8 +86,9 @@ function setPeriodicRefresh(getWindow, intervalSeconds) {
   if (!intervalSeconds) {
     // Spento di serie: senza questa guardia il diario si aprirebbe con una
     // riga che annuncia lo spegnimento di una cosa mai accesa
-    if (wasRunning)
-      {logLine('rimedio', 'ritocco periodico della finestra spento');}
+    if (wasRunning) {
+      logLine('rimedio', 'ritocco periodico della finestra spento');
+    }
     return;
   }
   logLine(
@@ -90,7 +98,9 @@ function setPeriodicRefresh(getWindow, intervalSeconds) {
   // Il singolo ritocco non si annota: a questa cadenza seppellirebbe il resto
   periodicTimer = setInterval(() => {
     const window = getWindow();
-    if (!canShake(window)) {return;}
+    if (!isWindowOnScreen(window)) {
+      return;
+    }
     redraw(window);
     nudgeWindow(window);
   }, intervalSeconds * 1000);
@@ -111,13 +121,17 @@ function watchCodeStall(window) {
   // Se è in ritardo anche questo giro, era fermo tutto il computer (sospensione, risveglio): non è un blocco della finestra
   const wasMainAsleep = now - lastWatchAt > CODE_STALL_TIMEOUT_MS;
   lastWatchAt = now;
-  if (!lastAliveAt) {return;}
+  if (!lastAliveAt) {
+    return;
+  }
   if (wasMainAsleep || !canWatchCode(window)) {
     lastAliveAt = now;
     return;
   }
   const silentMs = now - lastAliveAt;
-  if (silentMs < CODE_STALL_TIMEOUT_MS) {return;}
+  if (silentMs < CODE_STALL_TIMEOUT_MS) {
+    return;
+  }
   if (!isCodeStallReported) {
     isCodeStallReported = true;
     logLine(
@@ -131,7 +145,7 @@ function watchCodeStall(window) {
 // Durante un caricamento o dopo un crash il silenzio è normale, e nessuna scossa lo cura
 function canWatchCode(window) {
   return (
-    canShake(window) &&
+    isWindowOnScreen(window) &&
     !window.webContents.isLoading() &&
     !window.webContents.isCrashed()
   );
@@ -139,15 +153,6 @@ function canWatchCode(window) {
 
 function isNudgeInProgress() {
   return Date.now() - nudgeStartedAt < NUDGE_QUIET_MS;
-}
-
-function canShake(window) {
-  return (
-    Boolean(window) &&
-    !window.isDestroyed() &&
-    window.isVisible() &&
-    !window.isMinimized()
-  );
 }
 
 // Le due mosse che non spostano niente. Il ritorno in cima è l'altra metà
@@ -158,7 +163,9 @@ function canShake(window) {
 // scrivendo altrove sarebbe peggio del guasto.
 function redraw(window) {
   window.webContents.invalidate();
-  if (!window.isAlwaysOnTop()) {return;}
+  if (!window.isAlwaysOnTop()) {
+    return;
+  }
   window.setAlwaysOnTop(false);
   window.setAlwaysOnTop(true);
 }
@@ -169,13 +176,17 @@ function redraw(window) {
 // di casa quella già spostata di un pixel, e la finestra migrerebbe di un
 // pixel a ogni blocco invece di tornare sempre dov'era.
 function nudgeWindow(window) {
-  if (pendingNudgeRestore) {return;}
+  if (pendingNudgeRestore) {
+    return;
+  }
   nudgeStartedAt = Date.now();
   const bounds = window.getBounds();
   window.setBounds({ ...bounds, x: bounds.x + 1 });
   pendingNudgeRestore = setTimeout(() => {
     pendingNudgeRestore = null;
-    if (window.isDestroyed()) {return;}
+    if (window.isDestroyed()) {
+      return;
+    }
     window.setBounds(bounds);
   }, NUDGE_RESTORE_DELAY_MS);
 }

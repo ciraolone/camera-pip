@@ -41,6 +41,7 @@ const {
 } = require('./log-diagnostics');
 const { openJournal, getLogsFolder, logLine } = require('./log-journal');
 const { startShipping } = require('./log-shipper');
+const { forwardWindowVisibility } = require('./window-on-screen');
 const {
   requestRepaint,
   setPeriodicRefresh,
@@ -274,6 +275,7 @@ function createWindow() {
   Menu.setApplicationMenu(null);
   windowState.manage(mainWindow);
   watchWindow(mainWindow);
+  forwardWindowVisibility(mainWindow);
   mainWindow.loadFile('index.html');
 
   mainWindow.webContents.on('context-menu', (e, params) => {

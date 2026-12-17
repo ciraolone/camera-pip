@@ -32,6 +32,7 @@ const CHANNELS = {
     'flip-changed',
     'face-tracking-changed',
     'face-tracking-tuning-changed',
+    'window-visibility-changed',
   ],
   invoke: ['get-settings', 'read-vendor-file'],
 };
